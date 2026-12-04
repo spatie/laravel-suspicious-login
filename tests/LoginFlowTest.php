@@ -359,6 +359,35 @@ it('assesses a login without saving it, firing events or running actions', funct
     Mail::assertNothingOutgoing();
 });
 
+it('assesses a login for a user without saving it, firing events or running actions', function () {
+    Event::fake([LoginAttemptRecordedEvent::class, SuspiciousLoginDetectedEvent::class]);
+
+    fakeIpinfoLocations(['81.82.83.84' => ['BE', 'Antwerp', '51.2194,4.4025']]);
+
+    config()->set('suspicious-login.preset', BlockingPreset::class);
+
+    SuspiciousLogin::addPropertiesUsing(fn () => ['tenant' => 'acme']);
+
+    $request = Request::create('login', 'POST', server: ['REMOTE_ADDR' => '81.82.83.84', 'HTTP_USER_AGENT' => 'curl/8.0']);
+
+    $attempt = SuspiciousLogin::assessLogin($this->user, guard: 'web', request: $request);
+
+    expect($attempt)
+        ->exists->toBeFalse()
+        ->successful->toBeTrue()
+        ->guard->toBe('web')
+        ->device_fingerprint->not->toBeNull()
+        ->country_code->toBe('BE')
+        ->risk_score->toBe(30)
+        ->risk_level->toBe(RiskLevel::Medium)
+        ->getProperty('tenant')->toBe('acme')
+        ->and($attempt->authenticatable->is($this->user))->toBeTrue()
+        ->and(LoginAttempt::count())->toBe(0);
+
+    Event::assertNothingDispatched();
+    Mail::assertNothingOutgoing();
+});
+
 it('skips notifying a user that no longer exists', function () {
     $attempt = SuspiciousLogin::recordSuccessfulLogin($this->user);
 
