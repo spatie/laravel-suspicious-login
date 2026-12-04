@@ -23,6 +23,10 @@ class RecordSuccessfulLoginListener
             return;
         }
 
+        if ($this->suspiciousLogin->shouldSkipRecording($event)) {
+            return;
+        }
+
         $this->suspiciousLogin->recordSuccessfulLogin($event->user, $event->guard);
     }
 
