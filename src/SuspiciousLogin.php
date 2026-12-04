@@ -114,7 +114,7 @@ class SuspiciousLogin
     ): LoginAttempt {
         $attempt = $this->newAttempt($request ?? request(), $user, $guard, successful: false, properties: $properties);
 
-        $attempt->identifier = $identifier;
+        $attempt->identifier = $identifier === null ? null : mb_strcut(mb_scrub($identifier), 0, 255);
 
         $attempt->save();
 
@@ -209,7 +209,7 @@ class SuspiciousLogin
             'successful' => $successful,
             'blocked' => false,
             'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
+            'user_agent' => $request->userAgent() === null ? null : mb_scrub($request->userAgent()),
             'device_fingerprint' => $this->deviceFingerprinter->fingerprint($request),
             'properties' => $properties ?: null,
             'created_at' => now(),

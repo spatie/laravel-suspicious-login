@@ -62,6 +62,14 @@ it('records a failed login for an unknown account', function () {
         ->authenticatable_id->toBeNull();
 });
 
+it('records a failed login with an overlong identifier or invalid UTF-8', function () {
+    attemptLogin(email: "\xC3".str_repeat('a', 300).'@example.com', userAgent: "Mozilla/5.0 \xC3(")->assertUnauthorized();
+
+    expect(latestAttempt())
+        ->identifier->toBe('?'.str_repeat('a', 254))
+        ->user_agent->toBe('Mozilla/5.0 ?(');
+});
+
 it('does not flag the first login of a user', function () {
     attemptLogin(userAgent: 'curl/8.0')->assertOk();
 
