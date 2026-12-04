@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Event;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
+use Spatie\SuspiciousLogin\Commands\UpdateMaxmindDatabaseCommand;
 use Spatie\SuspiciousLogin\Drivers\Geolocation\GeolocationManager;
 use Spatie\SuspiciousLogin\Drivers\IpReputation\IpReputationManager;
 use Spatie\SuspiciousLogin\Fingerprinters\DeviceFingerprinter;
@@ -23,6 +24,7 @@ class SuspiciousLoginServiceProvider extends PackageServiceProvider
             ->hasConfigFile()
             ->hasViews()
             ->hasMigration('create_login_attempts_table')
+            ->hasCommand(UpdateMaxmindDatabaseCommand::class)
             ->hasInstallCommand(function (InstallCommand $command) {
                 $command
                     ->publishConfigFile()
