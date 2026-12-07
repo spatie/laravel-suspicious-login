@@ -33,7 +33,7 @@ class SuspiciousLogin
     ) {}
 
     /**
-     * Adds the properties the callback returns to every recorded login attempt,
+     * Adds the properties the callback returns to every recorded or assessed login attempt,
      * before the checks run.
      *
      * @param  Closure(Request, ?Authenticatable): array<string, mixed>  $callback
@@ -76,16 +76,7 @@ class SuspiciousLogin
 
         $preset = $this->preset($attempt);
 
-        if (! $preset instanceof NonePreset) {
-            if ($location = $this->locate((string) $request->ip())) {
-                $attempt->fill([
-                    'country_code' => $location->countryCode,
-                    'city' => $location->city,
-                    'latitude' => $location->latitude,
-                    'longitude' => $location->longitude,
-                ]);
-            }
-        }
+        $this->fillLocation($attempt, $preset, $request);
 
         $this->assess($attempt, $preset)->save();
 
@@ -102,6 +93,29 @@ class SuspiciousLogin
         }
 
         return $attempt;
+    }
+
+    /**
+     * Builds and assesses the attempt recordSuccessfulLogin() would record,
+     * without saving it, dispatching events or running actions.
+     *
+     * @param  array<string, mixed>  $properties
+     */
+    public function assessLogin(
+        Authenticatable $user,
+        ?string $guard = null,
+        ?Request $request = null,
+        array $properties = [],
+    ): LoginAttempt {
+        $request ??= request();
+
+        $attempt = $this->newAttempt($request, $user, $guard, successful: true, properties: $properties);
+
+        $preset = $this->preset($attempt);
+
+        $this->fillLocation($attempt, $preset, $request);
+
+        return $this->assess($attempt, $preset);
     }
 
     /** @param  array<string, mixed>  $properties */
@@ -220,6 +234,22 @@ class SuspiciousLogin
         }
 
         return $attempt;
+    }
+
+    protected function fillLocation(LoginAttempt $attempt, Preset $preset, Request $request): void
+    {
+        if ($preset instanceof NonePreset) {
+            return;
+        }
+
+        if ($location = $this->locate((string) $request->ip())) {
+            $attempt->fill([
+                'country_code' => $location->countryCode,
+                'city' => $location->city,
+                'latitude' => $location->latitude,
+                'longitude' => $location->longitude,
+            ]);
+        }
     }
 
     protected function isPublicIp(string $ip): bool
