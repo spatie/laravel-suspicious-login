@@ -84,19 +84,44 @@ Install MaxMind's reader:
 composer require geoip2/geoip2
 ```
 
-Then [download a GeoLite2 City database](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) with a free MaxMind account. By default, the driver looks for it in `storage/app/geoip/GeoLite2-City.mmdb`. Select the driver and, if needed, change the database path in `config/suspicious-login.php`:
+The driver needs a GeoLite2 City database. [Sign up for a free MaxMind account](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data), create a license key, and add both to your `.env` file:
+
+```bash
+MAXMIND_ACCOUNT_ID=123456
+MAXMIND_LICENSE_KEY=your-license-key
+```
+
+If you published the config file before the command existed, add the `account_id` and `license_key` keys shown below to its `maxmind` section. Then download the database:
+
+```bash
+php artisan suspicious-login:update-maxmind-database
+```
+
+It's saved to `storage/app/geoip/GeoLite2-City.mmdb`. Run the command once before you select the driver, because every lookup fails while the file is missing. Then select the driver and, if needed, change the database path in `config/suspicious-login.php`:
 
 ```php
 'geolocation' => [
     'driver' => 'maxmind',
     'maxmind' => [
         'database_path' => storage_path('app/geoip/GeoLite2-City.mmdb'),
+        'account_id' => env('MAXMIND_ACCOUNT_ID'),
+        'license_key' => env('MAXMIND_LICENSE_KEY'),
     ],
     // ...
 ],
 ```
 
-Use MaxMind's `geoipupdate` tool to keep your database current.
+MaxMind's license requires you to delete old versions of the database within 30 days of a newer release, which also matters for your backups. Schedule the command to keep the file current:
+
+```php
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('suspicious-login:update-maxmind-database')->daily();
+```
+
+Every server reads its own copy of the file, so run the schedule on each of them rather than with `onOneServer()`. MaxMind allows 30 downloads a day per account. The command checks the download against MaxMind's checksum and only replaces the file once it opens correctly.
+
+The GeoLite license also requires attribution where you use the data, for example: "This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com".
 
 ## Disabling location lookups
 

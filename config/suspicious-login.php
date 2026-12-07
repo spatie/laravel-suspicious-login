@@ -57,6 +57,13 @@ return [
              * Requires `composer require geoip2/geoip2`.
              */
             'database_path' => storage_path('app/geoip/GeoLite2-City.mmdb'),
+
+            /*
+             * Used by `php artisan suspicious-login:update-maxmind-database`
+             * to download the GeoLite2 City database.
+             */
+            'account_id' => env('MAXMIND_ACCOUNT_ID'),
+            'license_key' => env('MAXMIND_LICENSE_KEY'),
         ],
     ],
 

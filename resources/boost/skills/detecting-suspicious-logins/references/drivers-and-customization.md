@@ -6,7 +6,7 @@ Set `geolocation.driver` directly in `config/suspicious-login.php`, for example 
 
 - `ipinfo` (default): calls ipinfo.io without requiring a token, subject to its request limits. Configure `geolocation.ipinfo.token` for an optional token. Keep the secret environment-backed in config.
 - `cloudflare`: reads `CF-IPCountry`; city and coordinates require Cloudflare's "Add visitor location headers" managed transform. Use only behind Cloudflare with properly configured trusted proxies and an origin that prevents spoofed location headers.
-- `maxmind`: reads a local GeoLite2 City or GeoIP2 City database. Install `geoip2/geoip2` and set `geolocation.maxmind.database_path`, default `storage_path('app/geoip/GeoLite2-City.mmdb')`. Keep the database updated yourself.
+- `maxmind`: reads a local GeoLite2 City or GeoIP2 City database. Install `geoip2/geoip2` and set `geolocation.maxmind.database_path`, default `storage_path('app/geoip/GeoLite2-City.mmdb')`. Set `MAXMIND_ACCOUNT_ID` and `MAXMIND_LICENSE_KEY`, run `php artisan suspicious-login:update-maxmind-database` before selecting the driver, and schedule it daily on every server that reads the file.
 - `null`: disables lookups, including external IP sharing. Location-dependent checks pass.
 
 The facade's `locate(string $ip): ?Location` caches locations per public IP for a week (`geolocation.cache_ttl` in seconds). Private/reserved IPs are not looked up. Drivers return null when no location can be found; missing MaxMind dependencies or database configuration can throw an explanatory configuration exception.
