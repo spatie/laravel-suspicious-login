@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -305,6 +306,21 @@ it('does not record a login restored from the remember me cookie', function () {
         ->assertSee('freek@spatie.be');
 
     expect(LoginAttempt::count())->toBe(1);
+});
+
+it('skips recording a login when the callback returns true', function () {
+    createUser('member@example.com');
+
+    SuspiciousLogin::skipRecordingUsing(fn (Login $event) => $event->user->email === 'freek@spatie.be');
+
+    attemptLogin()->assertOk();
+
+    expect(LoginAttempt::count())->toBe(0);
+
+    attemptLogin(email: 'member@example.com')->assertOk();
+
+    expect(LoginAttempt::count())->toBe(1)
+        ->and(latestAttempt()->authenticatable->email)->toBe('member@example.com');
 });
 
 it('adds custom properties to every attempt before the checks run', function () {
