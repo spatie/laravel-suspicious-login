@@ -114,7 +114,7 @@ class SuspiciousLogin
     ): LoginAttempt {
         $attempt = $this->newAttempt($request ?? request(), $user, $guard, successful: false, properties: $properties);
 
-        $attempt->identifier = $identifier;
+        $attempt->identifier = $this->prepareForStorage($identifier, 255);
 
         $attempt->save();
 
@@ -209,7 +209,7 @@ class SuspiciousLogin
             'successful' => $successful,
             'blocked' => false,
             'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
+            'user_agent' => $this->prepareForStorage($request->userAgent(), 65535),
             'device_fingerprint' => $this->deviceFingerprinter->fingerprint($request),
             'properties' => $properties ?: null,
             'created_at' => now(),
@@ -220,6 +220,15 @@ class SuspiciousLogin
         }
 
         return $attempt;
+    }
+
+    protected function prepareForStorage(?string $value, int $maxBytes): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return mb_strcut(str_replace("\0", '?', mb_scrub($value, 'UTF-8')), 0, $maxBytes, 'UTF-8');
     }
 
     protected function isPublicIp(string $ip): bool
