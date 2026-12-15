@@ -62,6 +62,67 @@ it('records a failed login for an unknown account', function () {
         ->authenticatable_id->toBeNull();
 });
 
+it('records failed logins with database-safe identifiers', function (string $identifier, string $storedIdentifier) {
+    attemptLogin(email: $identifier)->assertUnauthorized();
+
+    expect(latestAttempt())
+        ->identifier->toBe($storedIdentifier)
+        ->successful->toBeFalse();
+})->with([
+    'at the limit' => [str_repeat('a', 255), str_repeat('a', 255)],
+    'over the limit' => [str_repeat('a', 256), str_repeat('a', 255)],
+    'complete multibyte character' => [str_repeat('a', 251).'🔒', str_repeat('a', 251).'🔒'],
+    'partial multibyte character' => [str_repeat('a', 252).'🔒', str_repeat('a', 252)],
+    'invalid UTF-8' => ["before\xC3(after", 'before?(after'],
+    'NUL byte' => ["before\0after", 'before?after'],
+]);
+
+it('records database-safe user agents for successful and failed logins', function (string $userAgent, string $storedUserAgent, bool $successful) {
+    $response = attemptLogin(userAgent: $userAgent, password: $successful ? 'secret' : 'wrong');
+
+    $successful ? $response->assertOk() : $response->assertUnauthorized();
+
+    expect(latestAttempt())
+        ->user_agent->toBe($storedUserAgent)
+        ->successful->toBe($successful);
+})->with([
+    'at the text limit' => [str_repeat('a', 65535), str_repeat('a', 65535)],
+    'over the text limit' => [str_repeat('a', 65536), str_repeat('a', 65535)],
+    'complete multibyte character' => [str_repeat('a', 65531).'🔒', str_repeat('a', 65531).'🔒'],
+    'partial multibyte character' => [str_repeat('a', 65532).'🔒', str_repeat('a', 65532)],
+    'invalid UTF-8' => ["Mozilla/5.0 \xC3(", 'Mozilla/5.0 ?('],
+    'NUL byte' => ["before\0after", 'before?after'],
+])->with([true, false]);
+
+it('preserves null and empty login values', function (?string $value) {
+    $request = Request::create('/login');
+    $request->headers->remove('User-Agent');
+
+    if ($value !== null) {
+        $request->headers->set('User-Agent', $value);
+    }
+
+    $attempt = SuspiciousLogin::recordFailedLogin(null, identifier: $value, request: $request)->fresh();
+
+    expect($attempt)->identifier->toBe($value)->user_agent->toBe($value);
+})->with([null, '']);
+
+it('uses UTF-8 regardless of the application internal encoding without changing the request', function () {
+    $encoding = mb_internal_encoding();
+    mb_internal_encoding('ISO-8859-1');
+
+    try {
+        $userAgent = "Mozilla/5.0 \xC3(";
+        $request = Request::create('/login', server: ['HTTP_USER_AGENT' => $userAgent]);
+        $attempt = SuspiciousLogin::recordFailedLogin(null, identifier: str_repeat('a', 252).'🔒', request: $request)->fresh();
+
+        expect($attempt)->identifier->toBe(str_repeat('a', 252))->user_agent->toBe('Mozilla/5.0 ?(')
+            ->and($request->userAgent())->toBe($userAgent);
+    } finally {
+        mb_internal_encoding($encoding);
+    }
+});
+
 it('does not flag the first login of a user', function () {
     attemptLogin(userAgent: 'curl/8.0')->assertOk();
 

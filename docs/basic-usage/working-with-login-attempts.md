@@ -11,7 +11,7 @@ Every login and failed login is stored as a `Spatie\SuspiciousLogin\Models\Login
 | --- | --- |
 | `authenticatable` | The user, as a polymorphic relation. `null` for a failed login on an account that doesn't exist. |
 | `guard` | The auth guard used for the login. |
-| `identifier` | For failed logins: the email address or username that was tried. Passwords are never stored. |
+| `identifier` | For failed logins: the email address or username that was tried, cut to 255 bytes. Passwords are never stored. |
 | `successful` | Whether authentication succeeded, even if a preset action then blocked the login. Use `trusted()` for successful logins that were not blocked. |
 | `blocked` | Whether the login was [blocked](/docs/laravel-suspicious-login/v1/responding-to-suspicious-logins/blocking-logins). |
 | `ip_address`, `user_agent` | Taken from the request. |
@@ -20,6 +20,10 @@ Every login and failed login is stored as a `Spatie\SuspiciousLogin\Models\Login
 | `risk_score`, `risk_level` | The score from 0 to 100 and the `RiskLevel` enum. `null` for failed logins and logins using `NonePreset`. |
 | `reasons` | An array with the check, score and human readable reason for every check that flagged the login. `null` when the login wasn't assessed. |
 | `properties` | Your [custom properties](/docs/laravel-suspicious-login/v1/basic-usage/adding-custom-properties), or `null` when there are none. |
+
+When recording through the package, `identifier` and `user_agent` are converted to valid UTF-8. Invalid byte sequences use PHP's configured multibyte replacement character, and NUL bytes become `?`. The identifier is limited to 255 bytes and the user agent to 65,535 bytes, without splitting a UTF-8 character. These conservative byte limits fit the default columns across databases. A multibyte identifier can be truncated even when it has fewer than 255 characters.
+
+This only affects newly recorded attempts. It requires no migration and does not rewrite existing records. Authentication and device fingerprinting still use the original request. The stored values are lossy: discarded suffixes and replaced bytes cannot be recovered from them. If you need the original bytes for an audit, capture them separately with an appropriate encoding, size limit and retention policy. Never include passwords. Writing directly to the model bypasses this preparation.
 
 ## Inspecting scores and reasons
 
