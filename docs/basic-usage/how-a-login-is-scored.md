@@ -65,4 +65,15 @@ The first login of a user is never flagged for a new device, IP address or count
 
 Laravel also fires its `Login` event when it logs a user back in with a "remember me" cookie. Those aren't new logins, so the package skips them. Otherwise every visit of a remembered user would be scored.
 
+To skip other logins, register a callback in the `boot` method of a service provider. For example, when your app impersonates users with `Auth::login()`, recording the impersonation would email the user about a login they didn't make, and make the impersonator's device and IP address part of their history:
+
+```php
+use Illuminate\Auth\Events\Login;
+use Spatie\SuspiciousLogin\Facades\SuspiciousLogin;
+
+SuspiciousLogin::skipRecordingUsing(fn (Login $event) => session()->has('impersonator_id'));
+```
+
+`impersonator_id` stands for whatever your app puts in the session before calling `Auth::login()`. Unlike `NonePreset`, which still records the login, a skipped login isn't stored at all. The callback only applies to logins recorded through Laravel's `Login` event, not to `recordSuccessfulLogin()`.
+
 To disable automatic recording through Laravel's auth events, set `enabled` to `false` in `config/suspicious-login.php`. Explicit calls to `recordSuccessfulLogin()`, `recordFailedLogin()` and `assess()` still work.

@@ -3,6 +3,7 @@
 namespace Spatie\SuspiciousLogin;
 
 use Closure;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -26,6 +27,9 @@ class SuspiciousLogin
     /** @var ?Closure(LoginAttempt): class-string<Preset> */
     protected ?Closure $presetResolver = null;
 
+    /** @var ?Closure(Login): bool */
+    protected ?Closure $skipRecordingResolver = null;
+
     public function __construct(
         protected GeolocationManager $geolocation,
         protected IpReputationManager $ipReputation,
@@ -47,6 +51,21 @@ class SuspiciousLogin
     public function determinePresetUsing(Closure $callback): void
     {
         $this->presetResolver = $callback;
+    }
+
+    /**
+     * Skips recording a login from Laravel's Login event when the callback returns true.
+     *
+     * @param  Closure(Login): bool  $callback
+     */
+    public function skipRecordingUsing(Closure $callback): void
+    {
+        $this->skipRecordingResolver = $callback;
+    }
+
+    public function shouldSkipRecording(Login $event): bool
+    {
+        return $this->skipRecordingResolver && ($this->skipRecordingResolver)($event);
     }
 
     public function preset(?LoginAttempt $attempt = null): Preset
