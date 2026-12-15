@@ -53,11 +53,7 @@ class SuspiciousLogin
         $this->presetResolver = $callback;
     }
 
-    /**
-     * Skips recording a login from Laravel's Login event when the callback returns true.
-     *
-     * @param  Closure(Login): bool  $callback
-     */
+    /** @param Closure(Login): bool $callback */
     public function skipRecordingUsing(Closure $callback): void
     {
         $this->skipRecordingResolver = $callback;
@@ -65,7 +61,11 @@ class SuspiciousLogin
 
     public function shouldSkipRecording(Login $event): bool
     {
-        return $this->skipRecordingResolver && ($this->skipRecordingResolver)($event);
+        if (! $this->skipRecordingResolver) {
+            return false;
+        }
+
+        return ($this->skipRecordingResolver)($event);
     }
 
     public function preset(?LoginAttempt $attempt = null): Preset

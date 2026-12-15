@@ -10,7 +10,7 @@ Use `Spatie\SuspiciousLogin` as the namespace and `Spatie\SuspiciousLogin\Facade
 ## Choose the integration
 
 1. Inspect `config/suspicious-login.php`, the selected preset, the app's auth flow, and any existing package customizations before changing behavior.
-2. For Laravel authentication that fires `Illuminate\Auth\Events\Login` and `Failed`, use automatic recording. Do not also record manually; that stores the login twice. Restoring a session with a remember-me cookie is ignored. To skip other logins, such as impersonation, pass `SuspiciousLogin::skipRecordingUsing()` a callback that receives the `Login` event and returns true.
+2. For Laravel authentication that fires `Illuminate\Auth\Events\Login` and `Failed`, use automatic recording. Do not also record manually; that stores the login twice. Restoring a session with a remember-me cookie is ignored. To skip automatic recording of selected successful logins, such as impersonation, pass `SuspiciousLogin::skipRecordingUsing()` a callback that receives the `Login` event and returns `true`. Failed attempts and explicit calls to `recordSuccessfulLogin()` are unaffected.
 3. For custom authentication, read [recording and history](references/recording-and-history.md). Record and assess before issuing API tokens; `BlockLoginAction` only logs out session guards.
 4. For scoring alone, use `assess()`. It fills score, level, and reasons without saving, firing events, or executing actions. Supply the user, fingerprint, and location yourself.
 

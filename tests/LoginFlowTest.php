@@ -384,6 +384,22 @@ it('skips recording a login when the callback returns true', function () {
         ->and(latestAttempt()->authenticatable->email)->toBe('member@example.com');
 });
 
+it('records an explicit successful login when the callback skips automatic recording', function () {
+    SuspiciousLogin::skipRecordingUsing(fn (Login $event): bool => true);
+
+    attemptLogin()->assertOk();
+
+    expect(LoginAttempt::count())->toBe(0);
+
+    $attempt = SuspiciousLogin::recordSuccessfulLogin($this->user);
+
+    expect(LoginAttempt::count())->toBe(1)
+        ->and($attempt->exists)->toBeTrue()
+        ->and(latestAttempt()->is($attempt))->toBeTrue()
+        ->and($attempt->successful)->toBeTrue()
+        ->and($attempt->authenticatable->is($this->user))->toBeTrue();
+});
+
 it('adds custom properties to every attempt before the checks run', function () {
     config()->set('suspicious-login.preset', DefaultWithTenantCheckPreset::class);
 
