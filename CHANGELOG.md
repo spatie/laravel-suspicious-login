@@ -2,6 +2,26 @@
 
 All notable changes to `laravel-suspicious-login` will be documented in this file.
 
+## 1.0.1 - 2026-12-15
+
+### Fixed
+
+- Keep overlong identifiers and malformed UTF-8 in identifiers or user agents from causing login-attempt persistence failures.
+- Handle oversized user agents within the default MySQL/MariaDB `TEXT` column limit, and replace NUL bytes to avoid PostgreSQL PDO silently discarding the remainder of a value.
+- Prepare both fields explicitly as UTF-8, regardless of the application's internal multibyte encoding.
+
+### Storage limits and audit data
+
+New attempts recorded through the package limit `identifier` to **255 bytes** and `user_agent` to **65,535 bytes**, without splitting a UTF-8 character. Invalid byte sequences use PHP's configured multibyte replacement character; NUL bytes become `?`.
+
+These are conservative byte limits across databases. A valid multibyte identifier can be truncated even when it contains fewer than 255 characters. Stored values are lossy: replaced bytes and discarded suffixes cannot be recovered. Applications that need original bytes for an audit should capture them separately with an appropriate encoding, size limit and retention policy. Never store passwords.
+
+No migration is required, and existing records are unchanged. Authentication and device fingerprinting continue to use the original request. Direct model writes bypass this preparation.
+
+Thanks to @wfeller for [#3](https://github.com/spatie/laravel-suspicious-login/pull/3).
+
+**Full Changelog**: https://github.com/spatie/laravel-suspicious-login/compare/1.0.0...1.0.1
+
 ## Unreleased
 
 - Use `CookieFingerprinter` by default for encrypted, cookie-based browser recognition. Login routes need Laravel's web cookie middleware. Select `UserAgentFingerprinter` explicitly for stateless apps. Existing published configs keep their selected fingerprinter; switching drivers can flag known browsers as new devices on their next login.
