@@ -2,6 +2,30 @@
 
 All notable changes to `laravel-suspicious-login` will be documented in this file.
 
+## 1.1.0 - 2026-12-15
+
+### Added
+
+- Add `SuspiciousLogin::skipRecordingUsing()` to skip automatic recording of selected successful logins, such as user impersonation. The callback receives Laravel's `Login` event. Return `true` to skip recording, assessment, and actions for that login.
+
+Register the callback in a service provider's `boot` method:
+
+```php
+use Illuminate\Auth\Events\Login;
+use Spatie\SuspiciousLogin\Facades\SuspiciousLogin;
+
+SuspiciousLogin::skipRecordingUsing(fn (Login $event): bool => session()->has('impersonator_id'));
+```
+Replace `impersonator_id` with your app's session key, and set it before calling `Auth::login()`. Unlike `NonePreset`, this callback can prevent the impersonator's device and IP address from entering the user's login history. Failed attempts and explicit calls to `recordSuccessfulLogin()` are unaffected.
+
+No migration or configuration changes are required. Recording behavior stays the same until you register a callback.
+
+The follow-up simplifies the callback check, adds a regression test for explicit recording, and clarifies the documentation and Laravel Boost skill.
+
+Thanks to @wfeller for [#4](https://github.com/spatie/laravel-suspicious-login/pull/4).
+
+**Full Changelog**: https://github.com/spatie/laravel-suspicious-login/compare/1.0.1...1.1.0
+
 ## 1.0.1 - 2026-12-15
 
 ### Fixed
