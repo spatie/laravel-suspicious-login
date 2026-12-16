@@ -2,6 +2,30 @@
 
 All notable changes to `laravel-suspicious-login` will be documented in this file.
 
+## 1.2.0 - 2026-12-16
+
+### Added
+
+- Add `SuspiciousLogin::assessLogin()` to score a login before completing authentication, with the same fingerprint, location and custom properties as `recordSuccessfulLogin()`. It returns an unsaved attempt without dispatching the package's events or running preset actions.
+
+```php
+use Spatie\SuspiciousLogin\Facades\SuspiciousLogin;
+
+$attempt = SuspiciousLogin::assessLogin($user);
+
+if ($attempt->isSuspicious()) {
+    // Require additional verification before completing the login.
+}
+```
+
+Assessment can still queue a device cookie and look up the location. Existing recording methods are unchanged, and no migration or configuration changes are required.
+
+The documentation also explains how to keep a local MaxMind database current with `geoipupdate`.
+
+Thanks to @wfeller for [#5](https://github.com/spatie/laravel-suspicious-login/pull/5).
+
+**Full Changelog**: https://github.com/spatie/laravel-suspicious-login/compare/1.1.0...1.2.0
+
 ## 1.1.0 - 2026-12-15
 
 ### Added

@@ -58,4 +58,6 @@ $attempt->reasons; // the checks that flagged it
 
 `assessLogin` builds the attempt `recordSuccessfulLogin` would record, with the fingerprint, location and custom properties, and scores it. It doesn't save the attempt, fire events or run any actions. It takes the same `guard:`, `request:` and `properties:` arguments.
 
+Assessment can still queue the device cookie when using the default `CookieFingerprinter`, look up the IP address's location and run the preset's checks. With `NonePreset`, it skips location lookups and leaves the score, level and reasons set to `null`. It does not authenticate the user or record the outcome; your application must complete or reject the login.
+
 To score an attempt you built yourself, pass it to `assess`. It only looks at the attributes you set. It selects the preset using the same callback as recording. With `NonePreset`, the score, level and reasons are set to `null`. You can pass a preset instance as the second argument to assess with that preset instead of selecting one.
