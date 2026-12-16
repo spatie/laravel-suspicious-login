@@ -20,6 +20,7 @@ use Spatie\SuspiciousLogin\SuspiciousLogin as SuspiciousLoginService;
  * @method static bool shouldSkipRecording(Login $event)
  * @method static Preset preset(?LoginAttempt $attempt = null)
  * @method static LoginAttempt recordSuccessfulLogin(Authenticatable $user, ?string $guard = null, ?Request $request = null, array $properties = [])
+ * @method static LoginAttempt assessLogin(Authenticatable $user, ?string $guard = null, ?Request $request = null, array $properties = [])
  * @method static LoginAttempt recordFailedLogin(?Authenticatable $user, ?string $identifier = null, ?string $guard = null, ?Request $request = null, array $properties = [])
  * @method static LoginAttempt assess(LoginAttempt $attempt, ?Preset $preset = null)
  * @method static ?Location locate(string $ip)

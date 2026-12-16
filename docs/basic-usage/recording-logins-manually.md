@@ -41,34 +41,21 @@ Don't record a login manually when Laravel already fires its events for it, or i
 
 ## Scoring without saving
 
-To find out how risky a login would be without recording it, create an unsaved attempt and pass it to `assess`:
+To find out how risky a login would be before the user is logged in, use `assessLogin`. For example, once the password is right, you can ask for a code sent by email only when the login looks risky:
 
 ```php
 use Spatie\SuspiciousLogin\Facades\SuspiciousLogin;
-use Spatie\SuspiciousLogin\Fingerprinters\DeviceFingerprinter;
-use Spatie\SuspiciousLogin\Models\LoginAttempt;
 
-$location = SuspiciousLogin::locate($request->ip());
+$attempt = SuspiciousLogin::assessLogin($user);
 
-$attempt = new LoginAttempt([
-    'successful' => true,
-    'ip_address' => $request->ip(),
-    'user_agent' => $request->userAgent(),
-    'device_fingerprint' => app(DeviceFingerprinter::class)->fingerprint($request),
-    'country_code' => $location?->countryCode,
-    'latitude' => $location?->latitude,
-    'longitude' => $location?->longitude,
-    'created_at' => now(),
-]);
+if ($attempt->isSuspicious()) {
+    // Ask for a code sent by email before logging the user in.
+}
 
-$attempt->authenticatable()->associate($user);
-
-SuspiciousLogin::assess($attempt);
-
-$attempt->risk_score; // the score for the supplied attributes and the user's history
+$attempt->risk_score; // the score for this request and the user's history
 $attempt->reasons; // the checks that flagged it
 ```
 
-`assess` runs the checks and fills in the score, level and reasons, but doesn't save the attempt or run any actions. It only looks at the attributes you set, so fill in the fingerprint and location yourself, as above.
+`assessLogin` builds the attempt `recordSuccessfulLogin` would record, with the fingerprint, location and custom properties, and scores it. It doesn't save the attempt, fire events or run any actions. It takes the same `guard:`, `request:` and `properties:` arguments.
 
-It selects the preset using the same callback as recording. With `NonePreset`, the score, level and reasons are set to `null`. You can pass a preset instance as the second argument to assess with that preset instead of selecting one.
+To score an attempt you built yourself, pass it to `assess`. It only looks at the attributes you set. It selects the preset using the same callback as recording. With `NonePreset`, the score, level and reasons are set to `null`. You can pass a preset instance as the second argument to assess with that preset instead of selecting one.

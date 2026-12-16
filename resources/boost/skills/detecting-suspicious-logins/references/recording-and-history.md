@@ -22,33 +22,15 @@ SuspiciousLogin::recordFailedLogin(
 
 `'enabled' => false` only disables automatic auth-event recording; explicit facade calls still work. Do not combine manual and automatic recording for the same login.
 
-For scoring without recording, construct a `LoginAttempt` using the configured model and associate the user:
+For scoring without recording, use `assessLogin()`. It takes the same arguments as `recordSuccessfulLogin()`:
 
 ```php
-use Spatie\SuspiciousLogin\Facades\SuspiciousLogin;
-use Spatie\SuspiciousLogin\Fingerprinters\DeviceFingerprinter;
-
-$model = config('suspicious-login.model');
-$location = SuspiciousLogin::locate($request->ip());
-
-$attempt = new $model([
-    'successful' => true,
-    'ip_address' => $request->ip(),
-    'user_agent' => $request->userAgent(),
-    'device_fingerprint' => app(DeviceFingerprinter::class)->fingerprint($request),
-    'country_code' => $location?->countryCode,
-    'city' => $location?->city,
-    'latitude' => $location?->latitude,
-    'longitude' => $location?->longitude,
-    'created_at' => now(),
-]);
-
-$attempt->authenticatable()->associate($user);
-
-SuspiciousLogin::assess($attempt);
+$attempt = SuspiciousLogin::assessLogin($user, guard: 'api');
 ```
 
-`assess()` selects a preset using the same callback as recording, then mutates and returns the supplied attempt, filling `risk_score`, `risk_level`, and `reasons`. With `NonePreset`, those fields are set to null. It neither saves nor populates fingerprints/locations, dispatches events, or runs actions. An optional second `Preset` instance uses that preset instead of selecting one.
+It builds the attempt with fingerprint, location, and properties, selects a preset using the same callback as recording, and fills `risk_score`, `risk_level`, and `reasons`. It neither saves, dispatches events, nor runs actions.
+
+`assess()` scores an attempt you construct yourself and mutates and returns it. It only uses the attributes you set. With `NonePreset`, those fields are set to null. An optional second `Preset` instance uses that preset instead of selecting one.
 
 ## Custom properties
 
