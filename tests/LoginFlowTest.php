@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -60,6 +61,67 @@ it('records a failed login for an unknown account', function () {
     expect(latestAttempt())
         ->identifier->toBe('nobody@example.com')
         ->authenticatable_id->toBeNull();
+});
+
+it('records failed logins with database-safe identifiers', function (string $identifier, string $storedIdentifier) {
+    attemptLogin(email: $identifier)->assertUnauthorized();
+
+    expect(latestAttempt())
+        ->identifier->toBe($storedIdentifier)
+        ->successful->toBeFalse();
+})->with([
+    'at the limit' => [str_repeat('a', 255), str_repeat('a', 255)],
+    'over the limit' => [str_repeat('a', 256), str_repeat('a', 255)],
+    'complete multibyte character' => [str_repeat('a', 251).'🔒', str_repeat('a', 251).'🔒'],
+    'partial multibyte character' => [str_repeat('a', 252).'🔒', str_repeat('a', 252)],
+    'invalid UTF-8' => ["before\xC3(after", 'before?(after'],
+    'NUL byte' => ["before\0after", 'before?after'],
+]);
+
+it('records database-safe user agents for successful and failed logins', function (string $userAgent, string $storedUserAgent, bool $successful) {
+    $response = attemptLogin(userAgent: $userAgent, password: $successful ? 'secret' : 'wrong');
+
+    $successful ? $response->assertOk() : $response->assertUnauthorized();
+
+    expect(latestAttempt())
+        ->user_agent->toBe($storedUserAgent)
+        ->successful->toBe($successful);
+})->with([
+    'at the text limit' => [str_repeat('a', 65535), str_repeat('a', 65535)],
+    'over the text limit' => [str_repeat('a', 65536), str_repeat('a', 65535)],
+    'complete multibyte character' => [str_repeat('a', 65531).'🔒', str_repeat('a', 65531).'🔒'],
+    'partial multibyte character' => [str_repeat('a', 65532).'🔒', str_repeat('a', 65532)],
+    'invalid UTF-8' => ["Mozilla/5.0 \xC3(", 'Mozilla/5.0 ?('],
+    'NUL byte' => ["before\0after", 'before?after'],
+])->with([true, false]);
+
+it('preserves null and empty login values', function (?string $value) {
+    $request = Request::create('/login');
+    $request->headers->remove('User-Agent');
+
+    if ($value !== null) {
+        $request->headers->set('User-Agent', $value);
+    }
+
+    $attempt = SuspiciousLogin::recordFailedLogin(null, identifier: $value, request: $request)->fresh();
+
+    expect($attempt)->identifier->toBe($value)->user_agent->toBe($value);
+})->with([null, '']);
+
+it('uses UTF-8 regardless of the application internal encoding without changing the request', function () {
+    $encoding = mb_internal_encoding();
+    mb_internal_encoding('ISO-8859-1');
+
+    try {
+        $userAgent = "Mozilla/5.0 \xC3(";
+        $request = Request::create('/login', server: ['HTTP_USER_AGENT' => $userAgent]);
+        $attempt = SuspiciousLogin::recordFailedLogin(null, identifier: str_repeat('a', 252).'🔒', request: $request)->fresh();
+
+        expect($attempt)->identifier->toBe(str_repeat('a', 252))->user_agent->toBe('Mozilla/5.0 ?(')
+            ->and($request->userAgent())->toBe($userAgent);
+    } finally {
+        mb_internal_encoding($encoding);
+    }
 });
 
 it('does not flag the first login of a user', function () {
@@ -305,6 +367,37 @@ it('does not record a login restored from the remember me cookie', function () {
         ->assertSee('freek@spatie.be');
 
     expect(LoginAttempt::count())->toBe(1);
+});
+
+it('skips recording a login when the callback returns true', function () {
+    createUser('member@example.com');
+
+    SuspiciousLogin::skipRecordingUsing(fn (Login $event) => $event->user->email === 'freek@spatie.be');
+
+    attemptLogin()->assertOk();
+
+    expect(LoginAttempt::count())->toBe(0);
+
+    attemptLogin(email: 'member@example.com')->assertOk();
+
+    expect(LoginAttempt::count())->toBe(1)
+        ->and(latestAttempt()->authenticatable->email)->toBe('member@example.com');
+});
+
+it('records an explicit successful login when the callback skips automatic recording', function () {
+    SuspiciousLogin::skipRecordingUsing(fn (Login $event): bool => true);
+
+    attemptLogin()->assertOk();
+
+    expect(LoginAttempt::count())->toBe(0);
+
+    $attempt = SuspiciousLogin::recordSuccessfulLogin($this->user);
+
+    expect(LoginAttempt::count())->toBe(1)
+        ->and($attempt->exists)->toBeTrue()
+        ->and(latestAttempt()->is($attempt))->toBeTrue()
+        ->and($attempt->successful)->toBeTrue()
+        ->and($attempt->authenticatable->is($this->user))->toBeTrue();
 });
 
 it('adds custom properties to every attempt before the checks run', function () {

@@ -3,6 +3,7 @@
 namespace Spatie\SuspiciousLogin;
 
 use Closure;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -26,6 +27,9 @@ class SuspiciousLogin
     /** @var ?Closure(LoginAttempt): class-string<Preset> */
     protected ?Closure $presetResolver = null;
 
+    /** @var ?Closure(Login): bool */
+    protected ?Closure $skipRecordingResolver = null;
+
     public function __construct(
         protected GeolocationManager $geolocation,
         protected IpReputationManager $ipReputation,
@@ -47,6 +51,21 @@ class SuspiciousLogin
     public function determinePresetUsing(Closure $callback): void
     {
         $this->presetResolver = $callback;
+    }
+
+    /** @param Closure(Login): bool $callback */
+    public function skipRecordingUsing(Closure $callback): void
+    {
+        $this->skipRecordingResolver = $callback;
+    }
+
+    public function shouldSkipRecording(Login $event): bool
+    {
+        if (! $this->skipRecordingResolver) {
+            return false;
+        }
+
+        return ($this->skipRecordingResolver)($event);
     }
 
     public function preset(?LoginAttempt $attempt = null): Preset
@@ -128,7 +147,7 @@ class SuspiciousLogin
     ): LoginAttempt {
         $attempt = $this->newAttempt($request ?? request(), $user, $guard, successful: false, properties: $properties);
 
-        $attempt->identifier = $identifier;
+        $attempt->identifier = $this->prepareForStorage($identifier, 255);
 
         $attempt->save();
 
@@ -223,7 +242,7 @@ class SuspiciousLogin
             'successful' => $successful,
             'blocked' => false,
             'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
+            'user_agent' => $this->prepareForStorage($request->userAgent(), 65535),
             'device_fingerprint' => $this->deviceFingerprinter->fingerprint($request),
             'properties' => $properties ?: null,
             'created_at' => now(),
@@ -250,6 +269,15 @@ class SuspiciousLogin
                 'longitude' => $location->longitude,
             ]);
         }
+    }
+
+    protected function prepareForStorage(?string $value, int $maxBytes): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return mb_strcut(str_replace("\0", '?', mb_scrub($value, 'UTF-8')), 0, $maxBytes, 'UTF-8');
     }
 
     protected function isPublicIp(string $ip): bool
