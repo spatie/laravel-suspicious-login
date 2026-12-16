@@ -96,7 +96,19 @@ Then [download a GeoLite2 City database](https://dev.maxmind.com/geoip/geolite2-
 ],
 ```
 
-Use MaxMind's `geoipupdate` tool to keep your database current.
+### Keeping the MaxMind database up to date
+
+Use MaxMind's `geoipupdate` tool to download the database and keep it current. This package only reads the local file; it does not download or update it.
+
+Follow [MaxMind's GeoIP Update setup guide](https://dev.maxmind.com/geoip/updating-databases/#using-geoip-update) to install the tool and configure your account ID and license key. For the free database, set `EditionIDs` to `GeoLite2-City` and `DatabaseDirectory` to the absolute path of your application's `storage/app/geoip` directory, or the directory containing your configured `database_path`.
+
+Run `geoipupdate` once before enabling the `maxmind` driver. Then schedule it with cron, for example daily at 03:00:
+
+```cron
+0 3 * * * /usr/local/bin/geoipupdate
+```
+
+Adjust the executable path to where you installed `geoipupdate`, and make sure it can write to the database directory. Your application must be able to read the downloaded file. If you run multiple servers, distribute the updated database to each server or use shared storage so that every server reads the current file.
 
 ## Disabling location lookups
 
